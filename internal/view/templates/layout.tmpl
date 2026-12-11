@@ -39,3 +39,17 @@
     <script src="/scripts/app.js" defer></script>
 </body>
 </html>
+
+{{define "story-text"}}
+    {{- range formatStoryText . -}}
+        {{- if .Italic -}}<i>{{- end -}}
+        {{- if .Component -}}
+            {{- .Component -}}
+        {{- else -}}
+            {{- range $index, $line := storyTextLines .Text -}}
+                {{- if $index -}}<br>{{- end -}}{{- $line -}}
+            {{- end -}}
+        {{- end -}}
+        {{- if .Italic -}}</i>{{- end -}}
+    {{- end -}}
+{{end}}

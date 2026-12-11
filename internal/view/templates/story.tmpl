@@ -1,7 +1,7 @@
 {{define "content"}}
 <section class="story" aria-labelledby="story-title">
     {{if .Story}}
-        <p class="desc-text">{{.Story.Description}}</p>
+        <div class="desc-text">{{template "story-text" .Story.Description}}</div>
         {{if .Story.Image}}
             <div class="media-frame">
                 <img class="story-image" src="{{.Story.Image}}" alt="Story scene">
@@ -13,7 +13,7 @@
                     {{range .Options}}
                         <label class="choice">
                             <input type="radio" name="optionID" value="{{.ID}}" required>
-                            <span>{{.Opt}}</span>
+                            <span>{{template "story-text" .Opt}}</span>
                         </label>
                     {{end}}
                     <button class="button" type="submit">Submit</button>
@@ -24,7 +24,7 @@
             {{end}}
         </div>
     {{else}}
-        <p class="placeholder">No story node is available.</p>
+        <p class="placeholder">No story node is available. Check back later for more!</p>
     {{end}}
 </section>
 {{end}}

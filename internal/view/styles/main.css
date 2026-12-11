@@ -12,7 +12,7 @@
     --amber-horizon: #d57650;
     --twilight-orbit: #8a5392;
     --cosmic-abyss: #2348a2;
-    --cosmos: #0c1838;
+    --cosmos: #162a60;
 }
 
 /* Background */
@@ -179,6 +179,11 @@ main {
 
 p {
     padding: 0.5rem;
+    white-space: initial;
+}
+
+li, ol {
+    margin: 0;
 }
 
 .achievement {
@@ -193,7 +198,7 @@ p {
     padding: 0.5rem 0.75rem;
     background-color: var(--cosmic-abyss);
     border-radius: .5rem;
-    border: 2px solid var(--cosmos);
+    border: 3px solid var(--cosmos);
 }
 
 .achievement-icon {
@@ -220,4 +225,32 @@ p {
 
 .desc-text {
     justify-self: center;
+}
+
+.desc-text, .choice span {
+    white-space: pre-line;
+}
+
+.story-component-box {
+    display: flex;
+    gap: 0;
+    align-items: flex-start;
+    width: 100%;
+    height: auto;
+    box-sizing: border-box;
+    margin-block: 0.75rem;
+    margin: 0;
+    padding: 0 1rem;
+    background-color: var(--cosmic-abyss);
+    border-radius: .5rem;
+    border: 3px solid var(--cosmos);
+    flex-direction: column;
+}
+
+.story-component-box p {
+    margin: 0;
+}
+
+h5 {
+    margin: .5rem;
 }

@@ -6,7 +6,7 @@
             {{range .Achievements}}
                 <div class="achievement">
                     {{if .Icon}}<img src="{{.Icon}}" alt="" width="60" height="60">{{end}}
-                    <span>{{.Name}}</span>
+                    <span>{{template "story-text" .Name}}</span>
                 </div>
             {{end}}
         {{else}}

@@ -1,7 +1,7 @@
 {{define "content"}}
 <section class="story" aria-labelledby="ending-title">
     <h2 id="ending-title">{{.Ending.Name}}</h2>
-    <p class="desc-text">{{.Ending.Description}}</p>
+    <p class="desc-text">{{template "story-text" .Ending.Description}}</p>
     {{if .Ending.Image}}
         <div class="media-frame">
             <img class="story-image" src="{{.Ending.Image}}" alt="Ending scene">
