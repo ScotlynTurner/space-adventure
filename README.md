@@ -2,8 +2,10 @@
 
 With so many mind-numbing apps today that only allow you to meet one boring objective, it's important to keep your mind 
 creatively engaged. That's why Space Adventure allows users to explore a virtual world through exploring different 
-choices. Each decision leads to another, and when your path reaches an ending you are rewarded with an acheivement. 
+choices. Each decision leads to another, and when your path reaches an ending you are rewarded with an achievement. 
 Then, you can begin again to choose a different course, gaining a new achievement each time you finish a path.
+
+This site can be found at [https://space-adventure-ewli.onrender.com](https://space-adventure-ewli.onrender.com).
 
 ## Goals
 - Secure login
@@ -27,9 +29,9 @@ Login and registration use `AuthService`; passwords are stored as salted Argon2i
 
 Story page requests flow from the controller to `StoryService`, which validates IDs and calls its `StoryStore` interface. `SupabaseStore` implements that interface and shares a table-agnostic PostgREST request helper for storage operations. The service loads a story's option links from `"StoryOption"` and fetches the matching rows from `"Option"`, then the controller maps the result into page data. Selecting an option posts its ID; the service confirms that it belongs to the current story and resolves its destination. A missing next story ID uses ending 1 unless the option specifies an ending ID. The service confirms that ending exists before the controller redirects to an ending page with no options. Story writes should only be exposed through routes protected by application authorization. The schema file creates tables but does not migrate an already-created `public.stories` table from the previous text-ID layout.
 
-![Database](design/erd.png)
+![Database](design/db_erd.png)
 
-![System Design](design/systemDesign.png)
+![System Design](design/system-design.png)
 
 ## User Interface Design
 ### Menu
@@ -67,7 +69,7 @@ Story page requests flow from the controller to `StoryService`, which validates 
 
 ### Tasks
 
-Additional Features to implement in the future:
+Additional features to implement in the future:
 - admin page with ability to change story points easily in the database
 - story map with checkpoints
 - artwork for each story, ending, and achievement
