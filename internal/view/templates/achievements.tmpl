@@ -1,8 +1,20 @@
 {{define "content"}}
 <section class="panel" aria-labelledby="achievements-title">
-    <p class="eyebrow">Your discoveries</p>
     <h1 id="achievements-title">Achievements</h1>
-    <!-- TODO: Load and render the current user's discovered endings. -->
-    <p class="placeholder">Your discovered endings will appear here.</p>
+    {{if .LoggedIn}}
+        {{if .Achievements}}
+            {{range .Achievements}}
+                <div class="achievement">
+                    {{if .Icon}}<img src="{{.Icon}}" alt="" width="60" height="60">{{end}}
+                    <span>{{.Name}}</span>
+                </div>
+            {{end}}
+        {{else}}
+            <p class="placeholder">You have not unlocked any achievements yet.</p>
+        {{end}}
+    {{else}}
+        <p class="placeholder">Log in to see your achievements.</p>
+        <a class="button" href="/login">Login</a>
+    {{end}}
 </section>
 {{end}}

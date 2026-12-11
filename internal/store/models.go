@@ -1,24 +1,49 @@
 package store
 
+import "time"
+
 type User struct {
-	UserName string `firestore:"userName"`
+	ID           int8   `json:"id"`
+	Username     string `json:"username"`
+	PasswordHash string `json:"password"`
+}
+
+type UserAchievement struct {
+	UserID        int8      `json:"userID"`
+	AchievementID int8      `json:"achievementID"`
+	UnlockedAt    time.Time `json:"unlocked_at"`
 }
 
 type Achievement struct {
-	Name string `firestore:"name"`
-	Icon string `firestore:"icon"`
+	ID   int8   `json:"id"`
+	Name string `json:"name"`
+	Icon string `json:"icon"`
 }
 
-type Choice struct {
-	Label      string `firestore:"label"`
-	NextNodeID string `firestore:"nextNodeId"`
+type Option struct {
+	ID         int8   `json:"id"`
+	Opt        string `json:"option"`
+	NextNodeID int8   `json:"next"`
+	EndingID   int8   `json:"ending"`
 }
 
-// StoryNode fields are the shared shape for story documents.
-// The Firestore document ID identifies the node; it is not duplicated here.
+// StoryNode fields map to a row in Supabase's case-sensitive "Story" table.
 type StoryNode struct {
-	Description string   `firestore:"description"`
-	Image       string   `firestore:"image"`
-	Choices     []Choice `firestore:"choices"`
-	EndingID    string   `firestore:"endingId,omitempty"`
+	ID          int8   `json:"id"`
+	Description string `json:"description"`
+	Image       string `json:"image"`
+}
+
+type StoryOption struct {
+	StoryID  int8 `json:"storyID"`
+	OptionID int8 `json:"optionID"`
+}
+
+type EndingNode struct {
+	ID            int8   `json:"id"`
+	Name          string `json:"name"`
+	Description   string `json:"description"`
+	Image         string `json:"image"`
+	Audio         string `json:"audio"`
+	AchievementID int8   `json:"achievementID"`
 }

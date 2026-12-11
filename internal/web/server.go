@@ -1,39 +1,45 @@
 package web
 
 import (
-	"html/template"
-	"log"
 	"net/http"
-	"path/filepath"
 
-	"github.com/ScotlynTurner/space-adventure/internal/store"
+	"github.com/ScotlynTurner/space-adventure/internal/service"
+	"github.com/ScotlynTurner/space-adventure/internal/session"
+	"github.com/ScotlynTurner/space-adventure/internal/web/controller"
 )
 
-type pageData struct {
-	Title string
-	Story *store.StoryNode
+type Server struct {
+	mux             *http.ServeMux
+	menuController  *controller.MenuController
+	storyController *controller.StoryController
+	authController  *controller.AuthController
 }
 
-// NewServer creates the page routes and serves the frontend assets.
-func NewServer() http.Handler {
+type ServerDeps struct {
+	StoryStore       service.StoryStore
+	AchievementStore service.AchievementStore
+	AuthStore        service.AuthStore
+	Sessions         *session.Manager
+}
+
+// NewServer builds the HTTP routes and serves the app's static assets.
+func NewServer(deps ServerDeps) *Server {
 	mux := http.NewServeMux()
-	registerRoutes(mux)
-	return mux
-}
 
-func renderPage(w http.ResponseWriter, page string, data pageData) {
-	templates, err := template.ParseFiles(
-		filepath.Join("internal", "view", "templates", "layout.tmpl"),
-		filepath.Join("internal", "view", "templates", page),
-	)
-	if err != nil {
-		log.Printf("load page template %q: %v", page, err)
-		http.Error(w, "Page template unavailable", http.StatusInternalServerError)
-		return
-	}
+	storyService := service.NewStoryService(deps.StoryStore)
+	achievementService := service.NewAchievementService(deps.AchievementStore)
+	authService := service.NewAuthService(deps.AuthStore)
+	menuController := controller.NewMenuController(deps.Sessions, achievementService)
+	storyController := controller.NewStoryController(storyService, achievementService, deps.Sessions)
+	authController := controller.NewAuthController(authService, deps.Sessions)
 
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if err := templates.ExecuteTemplate(w, "layout.tmpl", data); err != nil {
-		log.Printf("render page template %q: %v", page, err)
+	server := &Server{
+		mux:             mux,
+		menuController:  menuController,
+		storyController: storyController,
+		authController:  authController,
 	}
+	server.registerRoutes()
+
+	return server
 }

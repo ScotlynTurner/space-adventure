@@ -1,0 +1,14 @@
+{{define "content"}}
+<section class="panel auth-panel" aria-labelledby="register-title">
+    <h2 id="register-title">Create an account</h2>
+    {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
+    <form action="/register" method="post">
+        <label for="username">Username</label>
+        <input id="username" name="username" type="text" value="{{.Username}}" autocomplete="username" required minlength="3" maxlength="32">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="new-password" required minlength="8">
+        <button class="button" type="submit">Register</button>
+    </form>
+    <p>Already have an account? <a href="/login">Login</a></p>
+</section>
+{{end}}

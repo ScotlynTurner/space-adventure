@@ -1,35 +1,29 @@
 package web
 
-import (
-	"net/http"
+import "net/http"
 
-	"github.com/ScotlynTurner/space-adventure/internal/store"
-)
+func (s *Server) registerRoutes() {
+	s.mux.Handle("GET /styles/",
+		http.StripPrefix("/styles/", http.FileServer(http.Dir("internal/view/styles"))))
+	s.mux.Handle("GET /scripts/",
+		http.StripPrefix("/scripts/", http.FileServer(http.Dir("internal/view/scripts"))))
+	s.mux.Handle("GET /static/",
+		http.StripPrefix("/static/", http.FileServer(http.Dir("internal/view/static"))))
 
-// registerRoutes connects the app's pages and static assets.
-func registerRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-		renderPage(w, "menu.tmpl", pageData{Title: "Space Adventure"})
-	})
-	mux.HandleFunc("GET /story", func(w http.ResponseWriter, r *http.Request) {
-		// Temporary sample data lets the story page work before Firestore is connected.
-		story := store.StoryNode{
-			Description: "Your ship's alarm wakes you from cryosleep. Two warning lights flash on the console.",
-			Choices: []store.Choice{
-				{Label: "Check the cockpit", NextNodeID: "cockpit"},
-				{Label: "Investigate the cargo bay", NextNodeID: "cargo-bay"},
-			},
-		}
-		renderPage(w, "story.tmpl", pageData{Title: "Your Story", Story: &story})
-	})
-	mux.HandleFunc("GET /ending", func(w http.ResponseWriter, r *http.Request) {
-		renderPage(w, "ending.tmpl", pageData{Title: "Story Ending"})
-	})
-	mux.HandleFunc("GET /achievements", func(w http.ResponseWriter, r *http.Request) {
-		renderPage(w, "achievements.tmpl", pageData{Title: "Achievements"})
-	})
+	s.mux.HandleFunc("GET /{$}", s.menuController.LoadHome)
+	s.mux.HandleFunc("GET /achievements", s.menuController.LoadAchievements)
+	s.mux.HandleFunc("GET /login", s.authController.LoginPage)
+	s.mux.HandleFunc("POST /login", s.authController.Login)
+	s.mux.HandleFunc("GET /register", s.authController.RegisterPage)
+	s.mux.HandleFunc("POST /register", s.authController.Register)
+	s.mux.HandleFunc("POST /logout", s.authController.Logout)
+	s.mux.HandleFunc("GET /story", s.storyController.BeginStory)
+	s.mux.HandleFunc("GET /story/{id}", s.storyController.ShowStory)
+	s.mux.HandleFunc("POST /story/{id}", s.storyController.SubmitOption)
+	s.mux.HandleFunc("GET /ending/{id}", s.storyController.ShowEnding)
 
-	mux.Handle("GET /styles/", http.StripPrefix("/styles/", http.FileServer(http.Dir("internal/view/styles"))))
-	mux.Handle("GET /scripts/", http.StripPrefix("/scripts/", http.FileServer(http.Dir("internal/view/scripts"))))
-	mux.Handle("GET /images/", http.StripPrefix("/images/", http.FileServer(http.Dir("static/images"))))
+}
+
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	s.mux.ServeHTTP(w, r)
 }
