@@ -28,3 +28,12 @@
         </p>
     </div>
 {{ end }}
+
+{{ define "radar-logs" }}
+    <div class="story-component-box">
+        <h5>Radar Log</h5>
+        {{ if eq . 0}}
+            <p>Debris detected: not critical</p>
+        {{ end }}
+    </div>
+{{ end }}

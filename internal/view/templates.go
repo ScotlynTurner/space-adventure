@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"path"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 )
@@ -23,7 +24,7 @@ var (
 	templateCacheOnce sync.Once
 	templateCacheErr  error
 	storyItalics      = regexp.MustCompile(`\*[^\s*](?:[^*\r\n]*[^\s*])?\*`)
-	storyComponent    = regexp.MustCompile(`\{\{[ \t]*template[ \t]+"([A-Za-z0-9_-]+)"[ \t]*\}\}`)
+	storyComponent    = regexp.MustCompile(`\{\{[ \t]*template[ \t]+"([A-Za-z0-9_-]+)"([ \t]+[^}]*)?[ \t]*\}\}`)
 	storyLineBreaks   = strings.NewReplacer("\r\n", "\n", "\r", "\n", `\r\n`, "\n", `\n`, "\n")
 )
 
@@ -59,7 +60,15 @@ func formatStoryText(text string, components *template.Template) ([]storyTextPar
 				continue
 			}
 			var component bytes.Buffer
-			if err := components.ExecuteTemplate(&component, name, nil); err != nil {
+			var data any
+			if match[4] >= 0 { // optional argument capture
+				value, err := strconv.Atoi(strings.TrimSpace(part.Text[match[4]:match[5]]))
+				if err != nil {
+					return nil, fmt.Errorf("parse argument for story component %q: %w", name, err)
+				}
+				data = value
+			}
+			if err := components.ExecuteTemplate(&component, name, data); err != nil {
 				return nil, fmt.Errorf("render story component %q: %w", name, err)
 			}
 			formatted = append(formatted, storyTextPart{Text: part.Text[last:match[0]], Italic: part.Italic})

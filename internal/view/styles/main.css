@@ -105,7 +105,7 @@ main {
 }
 
 .panel {
-    justify-content: center;
+    justify-items: center;
 }
 
 .auth-panel {
@@ -166,12 +166,13 @@ main {
     width: fit-content;
     max-width: 100%;
     margin-inline: auto;
+    padding-bottom: 2rem;
 }
 
 .story-image {
     display: block;
     width: auto;
-    height: 30vh;
+    height: 50vh;
     max-width: 100%;
     object-fit: contain;
     image-rendering: pixelated;
@@ -225,6 +226,7 @@ li, ol {
 
 .desc-text {
     justify-self: center;
+    padding-bottom: 2rem;
 }
 
 .desc-text, .choice span {
