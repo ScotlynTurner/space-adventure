@@ -11,6 +11,7 @@ func TestRenderNarrativePages(t *testing.T) {
 	data := struct {
 		Title    string
 		LoggedIn bool
+		IsAdmin  bool
 		Story    store.StoryNode
 		Options  []store.Option
 		Ending   store.EndingNode

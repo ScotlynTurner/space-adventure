@@ -11,7 +11,7 @@ import (
 
 // AchievementStore is the persistence contract used for ending unlocks.
 type AchievementStore interface {
-	GetEnding(ctx context.Context, id int8) (store.EndingNode, error)
+	GetEnding(ctx context.Context, id int16) (store.EndingNode, error)
 	HasUserAchievement(ctx context.Context, userID, achievementID int8) (bool, error)
 	AddUserAchievement(ctx context.Context, record store.UserAchievement) error
 	GetUserAchievements(ctx context.Context, userID int8) ([]store.Achievement, error)
@@ -36,7 +36,7 @@ func (s *AchievementService) GetUserAchievements(ctx context.Context, userID int
 
 // RecordEnding adds the ending's achievement once for the given user.
 // It returns the ending and whether a new user-achievement row was created.
-func (s *AchievementService) RecordEnding(ctx context.Context, userID, endingID int8) (store.EndingNode, bool, error) {
+func (s *AchievementService) RecordEnding(ctx context.Context, userID int8, endingID int16) (store.EndingNode, bool, error) {
 	if userID <= 0 {
 		return store.EndingNode{}, false, fmt.Errorf("user ID must be positive")
 	}

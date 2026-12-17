@@ -33,6 +33,12 @@ Story page requests flow from the controller to `StoryService`, which validates 
 
 ![System Design](design/system-design.png)
 
+### Story editor
+
+Sign in as `admin` and open `/admin`. If you need to set up the account, register an account you control under another name and rename it to `admin` in the Supabase `User` table. Public registration reserves the `admin` username. The editor writes to the existing `Story`, `Option`, and `StoryOption` tables over the Supabase REST API.
+
+Use **Add option** on any story page to create and link a choice. You can enter an existing story ID, an ending ID, or leave both empty. **Add story** appears beside choices without a next story. It creates and opens a new scene and clears any ending previously assigned to the choice.
+
 ## User Interface Design
 ### Menu
 ![Menu Page](design/menu.png)

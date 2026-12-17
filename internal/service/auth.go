@@ -23,6 +23,7 @@ var (
 )
 
 const (
+	AdminUsername       = "admin"
 	passwordHashTime    = 2
 	passwordHashMemory  = 19 * 1024
 	passwordHashThreads = 1
@@ -47,6 +48,9 @@ func (s *AuthService) Register(ctx context.Context, username, password string) (
 	username, err := normalizeUsername(username)
 	if err != nil {
 		return store.User{}, fmt.Errorf("%w: %v", ErrInvalidRegistration, err)
+	}
+	if username == AdminUsername {
+		return store.User{}, ErrUsernameTaken
 	}
 	if utf8.RuneCountInString(password) < 8 {
 		return store.User{}, fmt.Errorf("%w: password must be at least 8 characters", ErrInvalidRegistration)
@@ -85,6 +89,14 @@ func (s *AuthService) Login(ctx context.Context, username, password string) (sto
 		return store.User{}, ErrInvalidCredentials
 	}
 	return user, nil
+}
+
+func (s *AuthService) IsAdmin(ctx context.Context, userID int8) (bool, error) {
+	admin, err := s.users.GetUserByUsername(ctx, AdminUsername)
+	if errors.Is(err, store.ErrRecordNotFound) {
+		return false, nil
+	}
+	return err == nil && admin.ID == userID && admin.Username == AdminUsername, err
 }
 
 func normalizeUsername(username string) (string, error) {

@@ -16,12 +16,14 @@ var (
 
 // StoryStore is the persistence contract used by StoryService.
 type StoryStore interface {
-	GetStory(ctx context.Context, id int8) (store.StoryNode, error)
-	GetEnding(ctx context.Context, id int8) (store.EndingNode, error)
-	GetOptionsForStory(ctx context.Context, storyID int8) ([]store.Option, error)
+	GetStory(ctx context.Context, id int16) (store.StoryNode, error)
+	GetEnding(ctx context.Context, id int16) (store.EndingNode, error)
+	GetOptionsForStory(ctx context.Context, storyID int16) ([]store.Option, error)
+	AddOptionToStory(ctx context.Context, storyID int16, option store.Option) error
+	AddStoryToOption(ctx context.Context, storyID, optionID int16, story store.StoryNode) (int16, error)
 	AddStory(ctx context.Context, story store.StoryNode) error
 	UpdateStory(ctx context.Context, story store.StoryNode) error
-	DeleteStory(ctx context.Context, id int8) error
+	DeleteStory(ctx context.Context, id int16) error
 }
 
 // StoryWithOptions is the story data needed to render a story page.
@@ -32,8 +34,8 @@ type StoryWithOptions struct {
 
 // StoryTransition identifies the next page for a selected option.
 type StoryTransition struct {
-	NextStoryID int8
-	EndingID    int8
+	NextStoryID int16
+	EndingID    int16
 }
 
 // StoryService applies story rules and coordinates persistence.
@@ -46,7 +48,7 @@ func NewStoryService(stories StoryStore) *StoryService {
 }
 
 // GetStory validates the requested ID and returns the matching story node.
-func (s *StoryService) GetStory(ctx context.Context, id int8) (store.StoryNode, error) {
+func (s *StoryService) GetStory(ctx context.Context, id int16) (store.StoryNode, error) {
 	if err := validateStoryID(id); err != nil {
 		return store.StoryNode{}, err
 	}
@@ -61,7 +63,7 @@ func (s *StoryService) GetStory(ctx context.Context, id int8) (store.StoryNode, 
 }
 
 // GetEnding validates the ID and returns the matching ending node.
-func (s *StoryService) GetEnding(ctx context.Context, id int8) (store.EndingNode, error) {
+func (s *StoryService) GetEnding(ctx context.Context, id int16) (store.EndingNode, error) {
 	if id <= 0 {
 		return store.EndingNode{}, fmt.Errorf("ending ID must be positive")
 	}
@@ -76,7 +78,7 @@ func (s *StoryService) GetEnding(ctx context.Context, id int8) (store.EndingNode
 }
 
 // GetStoryWithOptions loads a story and collects the options linked to it.
-func (s *StoryService) GetStoryWithOptions(ctx context.Context, id int8) (StoryWithOptions, error) {
+func (s *StoryService) GetStoryWithOptions(ctx context.Context, id int16) (StoryWithOptions, error) {
 	story, err := s.GetStory(ctx, id)
 	if err != nil {
 		return StoryWithOptions{}, err
@@ -92,7 +94,7 @@ func (s *StoryService) GetStoryWithOptions(ctx context.Context, id int8) (StoryW
 }
 
 // SelectOption verifies the option belongs to this story and resolves its destination.
-func (s *StoryService) SelectOption(ctx context.Context, storyID, optionID int8) (StoryTransition, error) {
+func (s *StoryService) SelectOption(ctx context.Context, storyID, optionID int16) (StoryTransition, error) {
 	if err := validateStoryID(storyID); err != nil {
 		return StoryTransition{}, err
 	}
@@ -125,6 +127,14 @@ func (s *StoryService) SelectOption(ctx context.Context, storyID, optionID int8)
 	return StoryTransition{}, fmt.Errorf("%w: story %d, option %d", ErrOptionNotAvailable, storyID, optionID)
 }
 
+func (s *StoryService) AddOptionToStory(ctx context.Context, storyID int16, option store.Option) error {
+	return s.stories.AddOptionToStory(ctx, storyID, option)
+}
+
+func (s *StoryService) AddStoryToOption(ctx context.Context, storyID, optionID int16, story store.StoryNode) (int16, error) {
+	return s.stories.AddStoryToOption(ctx, storyID, optionID, story)
+}
+
 func (s *StoryService) AddStory(ctx context.Context, story store.StoryNode) error {
 	if err := validateStoryID(story.ID); err != nil {
 		return err
@@ -139,14 +149,14 @@ func (s *StoryService) UpdateStory(ctx context.Context, story store.StoryNode) e
 	return s.stories.UpdateStory(ctx, story)
 }
 
-func (s *StoryService) DeleteStory(ctx context.Context, id int8) error {
+func (s *StoryService) DeleteStory(ctx context.Context, id int16) error {
 	if err := validateStoryID(id); err != nil {
 		return err
 	}
 	return s.stories.DeleteStory(ctx, id)
 }
 
-func validateStoryID(id int8) error {
+func validateStoryID(id int16) error {
 	if id <= 0 {
 		return fmt.Errorf("story ID must be positive")
 	}

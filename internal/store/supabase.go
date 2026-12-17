@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -24,6 +25,7 @@ type SupabaseStore struct {
 }
 
 var ErrRecordNotFound = errors.New("record not found")
+var ErrOptionAlreadyLinked = errors.New("option already leads to a story")
 
 const (
 	storyTable           = "Story"
@@ -42,6 +44,7 @@ const defaultStorageBucket = "game-media"
 type PostgRESTError struct {
 	Code    string
 	Message string
+	Status  int `json:"-"`
 }
 
 func (e *PostgRESTError) Error() string {
@@ -99,7 +102,7 @@ func (s *SupabaseStore) mediaURL(objectPath string) string {
 }
 
 // GetStory loads one story row by its numeric ID.
-func (s *SupabaseStore) GetStory(ctx context.Context, id int8) (StoryNode, error) {
+func (s *SupabaseStore) GetStory(ctx context.Context, id int16) (StoryNode, error) {
 	if err := validateStoryID(id); err != nil {
 		return StoryNode{}, err
 	}
@@ -120,7 +123,7 @@ func (s *SupabaseStore) GetStory(ctx context.Context, id int8) (StoryNode, error
 }
 
 // GetEnding loads one ending row by its numeric ID.
-func (s *SupabaseStore) GetEnding(ctx context.Context, id int8) (EndingNode, error) {
+func (s *SupabaseStore) GetEnding(ctx context.Context, id int16) (EndingNode, error) {
 	if id <= 0 {
 		return EndingNode{}, fmt.Errorf("ending ID must be positive")
 	}
@@ -276,7 +279,7 @@ func (s *SupabaseStore) CreateUser(ctx context.Context, username, passwordHash s
 }
 
 // GetOptionsForStory follows StoryOption links and loads their Option rows.
-func (s *SupabaseStore) GetOptionsForStory(ctx context.Context, storyID int8) ([]Option, error) {
+func (s *SupabaseStore) GetOptionsForStory(ctx context.Context, storyID int16) ([]Option, error) {
 	if err := validateStoryID(storyID); err != nil {
 		return nil, err
 	}
@@ -320,6 +323,124 @@ func (s *SupabaseStore) GetOptionsForStory(ctx context.Context, storyID int8) ([
 	return options, nil
 }
 
+func (s *SupabaseStore) AddOptionToStory(ctx context.Context, storyID int16, option Option) error {
+	optionID, err := s.insertEditorRow(ctx, optionTable, map[string]any{
+		"option": option.Opt, "next": nullableStoryID(option.NextNodeID), "ending": nullableStoryID(option.EndingID),
+	})
+	if err != nil {
+		return err
+	}
+	body, err := json.Marshal(StoryOption{StoryID: storyID, OptionID: optionID})
+	if err != nil {
+		return s.discardEditorRow(ctx, optionTable, optionID, err)
+	}
+	query := url.Values{"on_conflict": {"storyID,optionID"}}
+	const prefer = "resolution=ignore-duplicates,return=minimal"
+	_, err = s.requestWithPrefer(ctx, storyOptionTable, http.MethodPost, query, body, prefer)
+	if err == nil {
+		return nil
+	}
+	if isRejectedWrite(err) {
+		return s.discardEditorRow(ctx, optionTable, optionID, err)
+	}
+	// An interrupted response may have committed the link. Retry the same pair.
+	retryCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	if _, retryErr := s.requestWithPrefer(retryCtx, storyOptionTable, http.MethodPost, query, body, prefer); retryErr != nil {
+		return fmt.Errorf("could not confirm story link for option %d: %w", optionID, errors.Join(err, retryErr))
+	}
+	return nil
+}
+
+func (s *SupabaseStore) AddStoryToOption(ctx context.Context, storyID, optionID int16, story StoryNode) (int16, error) {
+	options, err := s.GetOptionsForStory(ctx, storyID)
+	if err != nil {
+		return 0, err
+	}
+	index := slices.IndexFunc(options, func(option Option) bool { return option.ID == optionID })
+	if index == -1 {
+		return 0, fmt.Errorf("%w: option %d on story %d", ErrRecordNotFound, optionID, storyID)
+	}
+	if options[index].NextNodeID > 0 {
+		return 0, ErrOptionAlreadyLinked
+	}
+	newStoryID, err := s.insertEditorRow(ctx, storyTable, map[string]any{
+		"description": story.Description, "image": story.Image,
+	})
+	if err != nil {
+		return 0, err
+	}
+	body, err := json.Marshal(map[string]any{"next": newStoryID, "ending": nil})
+	if err != nil {
+		return 0, s.discardEditorRow(ctx, storyTable, newStoryID, err)
+	}
+	query := url.Values{"id": {"eq." + strconv.Itoa(int(optionID))}, "next": {"is.null"}, "select": {"id"}}
+	response, err := s.request(ctx, optionTable, http.MethodPatch, query, body)
+	if err == nil {
+		err = requireReturnedRow(response, optionID)
+		if err == nil {
+			return newStoryID, nil
+		}
+		if errors.Is(err, ErrRecordNotFound) {
+			return 0, s.discardEditorRow(ctx, storyTable, newStoryID, ErrOptionAlreadyLinked)
+		}
+	}
+	if isRejectedWrite(err) {
+		return 0, s.discardEditorRow(ctx, storyTable, newStoryID, err)
+	}
+	// Check an uncertain update before reporting failure. It may already be visible.
+	checkCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	options, checkErr := s.GetOptionsForStory(checkCtx, storyID)
+	for _, option := range options {
+		if option.ID == optionID && option.NextNodeID == newStoryID {
+			return newStoryID, nil
+		}
+	}
+	return 0, fmt.Errorf("could not confirm option link for story %d: %w", newStoryID, errors.Join(err, checkErr))
+}
+
+func nullableStoryID(id int16) *int16 {
+	if id == 0 {
+		return nil
+	}
+	return &id
+}
+
+func (s *SupabaseStore) insertEditorRow(ctx context.Context, table string, fields map[string]any) (int16, error) {
+	body, err := json.Marshal(fields)
+	if err != nil {
+		return 0, fmt.Errorf("encode %s row: %w", table, err)
+	}
+	response, err := s.request(ctx, table, http.MethodPost, url.Values{"select": {"id"}}, body)
+	if err != nil {
+		return 0, err
+	}
+	var rows []struct{ ID int16 }
+	if err := json.Unmarshal(response, &rows); err != nil {
+		return 0, fmt.Errorf("decode inserted %s row: %w", table, err)
+	}
+	if len(rows) != 1 || rows[0].ID <= 0 {
+		return 0, fmt.Errorf("insert into %s did not return a valid ID", table)
+	}
+	return rows[0].ID, nil
+}
+
+func isRejectedWrite(err error) bool {
+	var apiErr *PostgRESTError
+	return errors.As(err, &apiErr) && apiErr.Status >= 400 && apiErr.Status < 500
+}
+
+func (s *SupabaseStore) discardEditorRow(ctx context.Context, table string, id int16, cause error) error {
+	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	query := url.Values{"id": {"eq." + strconv.Itoa(int(id))}}
+	if _, err := s.requestWithPrefer(cleanupCtx, table, http.MethodDelete, query, nil, "return=minimal"); err != nil {
+		return errors.Join(cause, fmt.Errorf("remove unlinked %s row %d: %w", table, id, err))
+	}
+	return cause
+}
+
 // AddStory inserts a new story row. Duplicate IDs are returned as an error.
 func (s *SupabaseStore) AddStory(ctx context.Context, story StoryNode) error {
 	if err := validateStoryID(story.ID); err != nil {
@@ -354,7 +475,7 @@ func (s *SupabaseStore) UpdateStory(ctx context.Context, story StoryNode) error 
 }
 
 // DeleteStory removes a story row by ID.
-func (s *SupabaseStore) DeleteStory(ctx context.Context, id int8) error {
+func (s *SupabaseStore) DeleteStory(ctx context.Context, id int16) error {
 	if err := validateStoryID(id); err != nil {
 		return err
 	}
@@ -366,20 +487,20 @@ func (s *SupabaseStore) DeleteStory(ctx context.Context, id int8) error {
 	return requireReturnedRow(responseBody, id)
 }
 
-func validateStoryID(id int8) error {
+func validateStoryID(id int16) error {
 	if id <= 0 {
 		return fmt.Errorf("story ID must be positive")
 	}
 	return nil
 }
 
-func requireReturnedRow(responseBody []byte, id int8) error {
+func requireReturnedRow(responseBody []byte, id int16) error {
 	var rows []json.RawMessage
 	if err := json.Unmarshal(responseBody, &rows); err != nil {
-		return fmt.Errorf("decode Supabase response for story %d: %w", id, err)
+		return fmt.Errorf("decode Supabase response for row %d: %w", id, err)
 	}
 	if len(rows) == 0 {
-		return fmt.Errorf("%w: story %d", ErrRecordNotFound, id)
+		return fmt.Errorf("%w: row %d", ErrRecordNotFound, id)
 	}
 	return nil
 }
@@ -428,6 +549,7 @@ func (s *SupabaseStore) requestWithPrefer(ctx context.Context, table, method str
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
 		var apiErr PostgRESTError
 		if err := json.Unmarshal(responseBody, &apiErr); err == nil && apiErr.Code != "" {
+			apiErr.Status = response.StatusCode
 			return nil, fmt.Errorf("Supabase request failed (%s): %w", response.Status, &apiErr)
 		}
 		return nil, fmt.Errorf("Supabase request failed (%s): %s", response.Status, strings.TrimSpace(string(responseBody)))

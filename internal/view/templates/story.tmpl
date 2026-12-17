@@ -1,6 +1,9 @@
 {{define "content"}}
 <section class="story" aria-labelledby="story-title">
     {{if .Story}}
+        {{if .IsAdmin}}
+            <p>Story {{.Story.ID}}</p>
+        {{end}}
         <div class="desc-text">{{template "story-text" .Story.Description}}</div>
         {{if .Story.Image}}
             <div class="media-frame">
@@ -9,20 +12,76 @@
         {{end}}
         <div class="choices" aria-label="Story options">
             {{if .Options}}
-                <form action="/story/{{.Story.ID}}" method="post">
+                {{if .IsAdmin}}
+                    <div class="editor-options">
+                {{else}}
+                    <form action="/story/{{storyReference .Story.ID}}" method="post">
+                {{end}}
                     {{range .Options}}
-                        <label class="choice">
-                            <input type="radio" name="optionID" value="{{.ID}}" required>
-                            <span>{{template "story-text" .Opt}}</span>
-                        </label>
+                        <div class="story-editor-choice">
+                            {{if $.IsAdmin}}
+                                <span class="choice">{{template "story-text" .Opt}}</span>
+                                {{if .NextNodeID}}
+                                    <a class="text-link" href="/admin/story/{{storyReference .NextNodeID}}">Edit story {{.NextNodeID}}</a>
+                                {{else}}
+                                    <button class="button-alt" type="button" data-open-dialog="add-story-{{.ID}}">Add story</button>
+                                {{end}}
+                            {{else}}
+                                <label class="choice">
+                                    <input type="radio" name="optionID" value="{{.ID}}" required>
+                                    <span>{{template "story-text" .Opt}}</span>
+                                </label>
+                            {{end}}
+                        </div>
                     {{end}}
-                    <button class="button" type="submit">Submit</button>
-                </form>
+                {{if .IsAdmin}}
+                    </div>
+                {{else}}
+                        <button class="button" type="submit">Submit</button>
+                    </form>
+                {{end}}
             {{else}}
                 <p class="placeholder">No options have been added yet.</p>
                 <a class="button" href="/" data-go-back>Go back</a>
             {{end}}
+            {{if .IsAdmin}}
+                <div class="story-editor-actions">
+                    <button class="button-alt" type="button" data-open-dialog="add-option">Add option</button>
+                </div>
+            {{end}}
         </div>
+        {{if .IsAdmin}}
+            <dialog id="add-option" class="story-editor-dialog" aria-labelledby="add-option-title">
+                <h2 id="add-option-title">Add option</h2>
+                <form method="post" action="/admin/story/{{storyReference .Story.ID}}/options">
+                    <label>Option text <textarea name="option" rows="3" required autofocus></textarea></label>
+                    <p>Enter a next story ID or an ending ID. Leave both blank to link a story later.</p>
+                    <label>Next story ID <input name="next" type="number" min="1" max="32767"></label>
+                    <label>Ending ID <input name="ending" type="number" min="1" max="32767"></label>
+                    <div class="story-editor-actions">
+                        <button class="button" type="submit">Save option</button>
+                        <button class="button-alt" formmethod="dialog" formnovalidate>Cancel</button>
+                    </div>
+                </form>
+            </dialog>
+            {{range .Options}}
+                {{if not .NextNodeID}}
+                    <dialog id="add-story-{{.ID}}" class="story-editor-dialog" aria-labelledby="add-story-title-{{.ID}}">
+                        <h2 id="add-story-title-{{.ID}}">Add story</h2>
+                        <form method="post" action="/admin/story/{{storyReference $.Story.ID}}/options/story">
+                            <input type="hidden" name="optionID" value="{{.ID}}">
+                            {{if .EndingID}}<p>This replaces ending {{.EndingID}} on this option.</p>{{end}}
+                            <label>Description <textarea name="description" rows="6" required autofocus></textarea></label>
+                            <label>Image URL or storage path (optional) <input name="image" type="text"></label>
+                            <div class="story-editor-actions">
+                                <button class="button" type="submit">Save story</button>
+                                <button class="button-alt" formmethod="dialog" formnovalidate>Cancel</button>
+                            </div>
+                        </form>
+                    </dialog>
+                {{end}}
+            {{end}}
+        {{end}}
     {{else}}
         <p class="placeholder">No story node is available. Check back later for more!</p>
     {{end}}

@@ -21,26 +21,26 @@ type Achievement struct {
 }
 
 type Option struct {
-	ID         int8   `json:"id"`
+	ID         int16  `json:"id"`
 	Opt        string `json:"option"`
-	NextNodeID int8   `json:"next"`
-	EndingID   int8   `json:"ending"`
+	NextNodeID int16  `json:"next"`
+	EndingID   int16  `json:"ending"`
 }
 
 // StoryNode fields map to a row in Supabase's case-sensitive "Story" table.
 type StoryNode struct {
-	ID          int8   `json:"id"`
+	ID          int16  `json:"id"`
 	Description string `json:"description"`
 	Image       string `json:"image"`
 }
 
 type StoryOption struct {
-	StoryID  int8 `json:"storyID"`
-	OptionID int8 `json:"optionID"`
+	StoryID  int16 `json:"storyID"`
+	OptionID int16 `json:"optionID"`
 }
 
 type EndingNode struct {
-	ID            int8   `json:"id"`
+	ID            int16  `json:"id"`
 	Name          string `json:"name"`
 	Description   string `json:"description"`
 	Image         string `json:"image"`

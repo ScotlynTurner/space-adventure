@@ -30,7 +30,7 @@ func NewServer(deps ServerDeps) *Server {
 	achievementService := service.NewAchievementService(deps.AchievementStore)
 	authService := service.NewAuthService(deps.AuthStore)
 	menuController := controller.NewMenuController(deps.Sessions, achievementService)
-	storyController := controller.NewStoryController(storyService, achievementService, deps.Sessions)
+	storyController := controller.NewStoryController(storyService, achievementService, authService, deps.Sessions)
 	authController := controller.NewAuthController(authService, deps.Sessions)
 
 	server := &Server{

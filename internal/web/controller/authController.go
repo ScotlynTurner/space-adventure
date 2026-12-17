@@ -57,6 +57,10 @@ func (c *AuthController) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c.sessions.SetUserID(w, r, user.ID)
+	if user.Username == service.AdminUsername {
+		http.Redirect(w, r, "/admin", http.StatusSeeOther)
+		return
+	}
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 

@@ -18,10 +18,15 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("POST /register", s.authController.Register)
 	s.mux.HandleFunc("POST /logout", s.authController.Logout)
 	s.mux.HandleFunc("GET /story", s.storyController.BeginStory)
-	s.mux.HandleFunc("GET /story/{id}", s.storyController.ShowStory)
-	s.mux.HandleFunc("POST /story/{id}", s.storyController.SubmitOption)
-	s.mux.HandleFunc("GET /ending/{id}", s.storyController.ShowEnding)
+	s.mux.HandleFunc("GET /story/{ref}", s.storyController.ShowStory)
+	s.mux.HandleFunc("POST /story/{ref}", s.storyController.SubmitOption)
+	s.mux.HandleFunc("GET /ending/{ref}", s.storyController.ShowEnding)
 
+	adminPosts := http.NewCrossOriginProtection()
+	s.mux.HandleFunc("GET /admin", s.storyController.AdminHome)
+	s.mux.HandleFunc("GET /admin/story/{ref}", s.storyController.ShowAdminStory)
+	s.mux.Handle("POST /admin/story/{ref}/options", adminPosts.Handler(http.HandlerFunc(s.storyController.AddOption)))
+	s.mux.Handle("POST /admin/story/{ref}/options/story", adminPosts.Handler(http.HandlerFunc(s.storyController.AddLinkedStory)))
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {

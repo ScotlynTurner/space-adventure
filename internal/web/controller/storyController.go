@@ -10,11 +10,13 @@ import (
 	"github.com/ScotlynTurner/space-adventure/internal/service"
 	"github.com/ScotlynTurner/space-adventure/internal/session"
 	"github.com/ScotlynTurner/space-adventure/internal/store"
+	"github.com/ScotlynTurner/space-adventure/internal/storyurl"
 	"github.com/ScotlynTurner/space-adventure/internal/view"
 )
 
 type StoryController struct {
 	stories      *service.StoryService
+	auth         *service.AuthService
 	achievements *service.AchievementService
 	sessions     *session.Manager
 }
@@ -24,6 +26,7 @@ type storyPageData struct {
 	Story    store.StoryNode
 	Options  []store.Option
 	LoggedIn bool
+	IsAdmin  bool
 }
 
 type endingPageData struct {
@@ -32,18 +35,26 @@ type endingPageData struct {
 	LoggedIn bool
 }
 
-func NewStoryController(stories *service.StoryService, achievements *service.AchievementService, sessions *session.Manager) *StoryController {
-	return &StoryController{stories: stories, achievements: achievements, sessions: sessions}
+func NewStoryController(stories *service.StoryService, achievements *service.AchievementService, auth *service.AuthService, sessions *session.Manager) *StoryController {
+	return &StoryController{stories: stories, achievements: achievements, auth: auth, sessions: sessions}
 }
 
 func (c *StoryController) BeginStory(w http.ResponseWriter, r *http.Request) {
-	http.Redirect(w, r, "/story/1", http.StatusFound)
+	http.Redirect(w, r, "/story/"+storyurl.Reference(1), http.StatusFound)
 }
 
 func (c *StoryController) ShowStory(w http.ResponseWriter, r *http.Request) {
-	storyID, err := parsePathID(r, "id")
+	isAdmin, err := c.isAdmin(r)
 	if err != nil {
-		http.Error(w, "Invalid story ID", http.StatusBadRequest)
+		log.Printf("check story editor access: %v", err)
+	}
+	c.showStory(w, r, isAdmin, "/story/")
+}
+
+func (c *StoryController) showStory(w http.ResponseWriter, r *http.Request, isAdmin bool, basePath string) {
+	w.Header().Set("Cache-Control", "private, no-store")
+	storyID, ok := pageReference(w, r, basePath)
+	if !ok {
 		return
 	}
 	content, err := c.stories.GetStoryWithOptions(r.Context(), storyID)
@@ -61,6 +72,7 @@ func (c *StoryController) ShowStory(w http.ResponseWriter, r *http.Request) {
 		Title:   "Adventure Begins",
 		Story:   content.Story,
 		Options: content.Options,
+		IsAdmin: isAdmin,
 	}
 	_, pageData.LoggedIn = c.sessions.UserID(r)
 
@@ -75,12 +87,12 @@ func (c *StoryController) ShowStory(w http.ResponseWriter, r *http.Request) {
 }
 
 func (c *StoryController) ShowEnding(w http.ResponseWriter, r *http.Request) {
-	endingID, err := parsePathID(r, "id")
-	if err != nil {
-		http.Error(w, "Invalid ending ID", http.StatusBadRequest)
+	endingID, ok := pageReference(w, r, "/ending/")
+	if !ok {
 		return
 	}
 	var ending store.EndingNode
+	var err error
 	userID, loggedIn := c.sessions.UserID(r)
 	if loggedIn {
 		ending, _, err = c.achievements.RecordEnding(r.Context(), userID, endingID)
@@ -109,7 +121,7 @@ func (c *StoryController) ShowEnding(w http.ResponseWriter, r *http.Request) {
 }
 
 func (c *StoryController) SubmitOption(w http.ResponseWriter, r *http.Request) {
-	storyID, err := parsePathID(r, "id")
+	storyID, err := parseURLID(r.PathValue("ref"))
 	if err != nil {
 		http.Error(w, "Invalid story ID", http.StatusBadRequest)
 		return
@@ -140,25 +152,42 @@ func (c *StoryController) SubmitOption(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if transition.NextStoryID > 0 {
-		http.Redirect(w, r, "/story/"+strconv.FormatInt(int64(transition.NextStoryID), 10), http.StatusSeeOther)
+		http.Redirect(w, r, "/story/"+storyurl.Reference(transition.NextStoryID), http.StatusSeeOther)
 		return
 	}
 	if transition.EndingID > 0 {
-		http.Redirect(w, r, "/ending/"+strconv.FormatInt(int64(transition.EndingID), 10), http.StatusSeeOther)
+		http.Redirect(w, r, "/ending/"+storyurl.Reference(transition.EndingID), http.StatusSeeOther)
 		return
 	}
 	log.Printf("option %d for story %d had no destination", optionID, storyID)
 	http.Error(w, "Could not continue the story", http.StatusInternalServerError)
 }
 
-func parsePathID(r *http.Request, name string) (int8, error) {
-	return parseID(r.PathValue(name))
+func pageReference(w http.ResponseWriter, r *http.Request, basePath string) (int16, bool) {
+	ref := r.PathValue("ref")
+	id, err := parseURLID(ref)
+	if err != nil {
+		http.Error(w, "Invalid page reference", http.StatusBadRequest)
+		return 0, false
+	}
+	if canonical := storyurl.Reference(id); canonical != ref {
+		http.Redirect(w, r, basePath+canonical, http.StatusFound)
+		return 0, false
+	}
+	return id, true
 }
 
-func parseID(raw string) (int8, error) {
-	id, err := strconv.ParseInt(raw, 10, 8)
+func parseURLID(ref string) (int16, error) {
+	if id, err := storyurl.ParseReference(ref); err == nil {
+		return id, nil
+	}
+	return parseID(ref)
+}
+
+func parseID(raw string) (int16, error) {
+	id, err := strconv.ParseInt(raw, 10, 16)
 	if err != nil || id <= 0 {
 		return 0, errors.New("ID must be a positive integer")
 	}
-	return int8(id), nil
+	return int16(id), nil
 }

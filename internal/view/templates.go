@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+
+	"github.com/ScotlynTurner/space-adventure/internal/storyurl"
 )
 
 //go:embed templates/*.tmpl
@@ -108,6 +110,7 @@ func loadTemplateCache() {
 			return formatStoryText(text, components)
 		},
 		"storyTextLines": func(text string) []string { return strings.Split(text, "\n") },
+		"storyReference": storyurl.Reference,
 	}
 	files, err := fs.Glob(templateFiles, "templates/*.tmpl")
 	if err != nil {
